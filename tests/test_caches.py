@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -120,3 +121,36 @@ def test_clean_cli_older_than(tmp_path: Path, monkeypatch) -> None:
 
     invalid = runner.invoke(app, ["clean", "--older-than", "-1"])
     assert invalid.exit_code != 0
+
+
+def test_clean_cli_json_preview_and_cleanup(tmp_path: Path, monkeypatch) -> None:
+    cache_dir = tmp_path / "pip cache"
+    cache_dir.mkdir()
+    wheel = cache_dir / "package.whl"
+    wheel.write_bytes(b"x" * 2048)
+    other = tmp_path / "uv"
+    other.mkdir()
+    (other / "keep").write_bytes(b"x")
+    candidates = [("pip", "pip cache", cache_dir), ("uv", "uv cache", other)]
+    monkeypatch.setattr(
+        "win_dev_doctor.cli.scan_caches", lambda **kwargs: scan_caches(candidates, **kwargs)
+    )
+    runner = CliRunner()
+    args = ["clean", "--json", "--target", "pip"]
+    entry = {"id": "pip", "name": "pip cache", "path": str(cache_dir), "size_bytes": 2048}
+
+    for flags in ([], ["--list-only", "--yes"]):
+        result = runner.invoke(app, [*args, *flags], color=True)
+        assert result.exit_code == 0
+        assert json.loads(result.stdout) == [entry]
+        assert wheel.exists()
+
+    result = runner.invoke(app, [*args, "--yes"])
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == [{**entry, "reclaimed_bytes": 2048, "failed_items": 0}]
+    assert not wheel.exists()
+    assert (other / "keep").exists()
+
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == []

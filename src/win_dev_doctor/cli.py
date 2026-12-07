@@ -545,7 +545,11 @@ def clean(
     ] = None,
     dry_run: Annotated[
         bool,
-        typer.Option("--dry-run", help="Preview reclaimable space without deleting anything."),
+        typer.Option("--dry-run", "--list-only", help="Preview reclaimable space without deleting anything."),
+    ] = False,
+    json_out: Annotated[
+        bool,
+        typer.Option("--json", help="Report cache sizes as JSON. Only clean if --yes is also given."),
     ] = False,
     yes: Annotated[
         bool,
@@ -557,6 +561,17 @@ def clean(
     if target:
         wanted = {t.strip().lower() for t in target.split(",") if t.strip()}
         caches = [c for c in caches if c.id.lower() in wanted]
+
+    if json_out:
+        rows: list[dict[str, str | int]] = []
+        for item in caches:
+            row = {"id": item.id, "name": item.name, "path": str(item.path), "size_bytes": item.size_bytes}
+            if yes and not dry_run:
+                reclaimed, failed = clean_cache_dir(item.path, older_than_days=older_than)
+                row.update(reclaimed_bytes=reclaimed, failed_items=failed)
+            rows.append(row)
+        typer.echo(json.dumps(rows, indent=2))
+        return
 
     if not caches:
         console.print("[green]No matching non-empty developer caches found.[/green]")

@@ -113,9 +113,15 @@ wdd fix --rollback     # Restore the previous PATH & Git config
 ### Reclaim developer cache space
 ```powershell
 wdd clean --dry-run    # Preview pip, uv, npm, pnpm, yarn, cargo, ruff, gradle, nuget
+wdd clean --json       # Report matching caches and their sizes in bytes without deleting anything
 wdd clean              # Interactive cleanup
 wdd clean -t pip,uv -y # Clean specific caches immediately
 ```
+
+`--list-only` is an alias for `--dry-run`. JSON output is an array (empty if
+no caches match). Each entry has `id`, `name`, `path`, and `size_bytes`.
+With `--json --yes`, the command also cleans the selected caches and reports
+`reclaimed_bytes` and `failed_items` per cache. An explicit dry run always takes precedence.
 
 ## MCP Server (for Claude Code / Cursor)
 

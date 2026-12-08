@@ -2,6 +2,13 @@
 
 All notable changes to `win-dev-doctor` are documented in this file.
 
+## [0.4.2] - 2026-12-08
+
+### Added
+- 20+ new community-contributed checks & diagnostics: `py_packaging`, `dotnet`, `dust`, `minikube`, `js_global_path`, `biome`, `kind`, `python_launcher`, `sops`, `age`, `media_cli` (FFmpeg/ImageMagick), `git_defaults`, `trivy`, `gomodcache`, `tilt`, `direnv_hook`, `pipx`, and `gitignore_global`.
+- `wdd clean --json` / JSON cache size & cleanup reporting, `.pre-commit-hooks.yaml`, and faster CI (`uv` cache + Python 3.12 macOS matrix).
+- Expanded test suite to **517 passing unit tests**.
+
 ## [0.4.1] - 2026-12-07
 
 ### Added

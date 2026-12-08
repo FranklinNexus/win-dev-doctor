@@ -707,3 +707,20 @@ def test_watch_once_alerts_on_port_and_low_disk(monkeypatch) -> None:
     assert result.exit_code == 0
     assert "Port 3000" in result.stdout
     assert "Low disk space" in result.stdout
+
+
+def test_fix_symlinks_prints_developer_mode_guide() -> None:
+    result = runner.invoke(app, ["fix", "--symlinks"])
+    assert result.exit_code == 0
+    assert "Developer Mode" in result.output
+
+
+def test_tui_quits_on_q() -> None:
+    result = runner.invoke(app, ["tui"], input="q\n")
+    assert result.exit_code == 0
+    assert "win-dev-doctor TUI" in result.output
+
+
+def test_mcp_invalid_transport_exits_2() -> None:
+    result = runner.invoke(app, ["mcp", "--transport", "grpc"])
+    assert result.exit_code == 2

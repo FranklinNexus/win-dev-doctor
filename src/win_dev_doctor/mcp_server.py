@@ -403,3 +403,57 @@ def serve_stdio(stdin: TextIO | None = None, stdout: TextIO | None = None) -> No
         if response is not None:
             out_stream.write(json.dumps(response) + "\n")
             out_stream.flush()
+
+
+def serve_http(host: str = "127.0.0.1", port: int = 8765) -> None:
+    """Run a lightweight Streamable HTTP / JSON-RPC MCP server on localhost."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class _MCPHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            if self.path == "/health":
+                body = json.dumps({"status": "ok", "version": __version__}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            self.send_response(404)
+            self.end_headers()
+
+        def do_POST(self) -> None:
+            if self.path not in ("/mcp", "/"):
+                self.send_response(404)
+                self.end_headers()
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length).decode("utf-8", errors="replace")
+            try:
+                msg = json.loads(raw)
+            except json.JSONDecodeError:
+                self.send_response(400)
+                self.end_headers()
+                return
+            resp = handle_jsonrpc_message(msg)
+            if resp is None:
+                self.send_response(202)
+                self.end_headers()
+                return
+            body = json.dumps(resp).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+    server = ThreadingHTTPServer((host, port), _MCPHandler)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()

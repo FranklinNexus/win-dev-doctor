@@ -778,8 +778,22 @@ def fix(
         bool,
         typer.Option("--yes", "-y", help="Apply fixes without confirmation prompt."),
     ] = False,
+    symlinks: Annotated[
+        bool,
+        typer.Option("--symlinks", help="Show guided steps to enable Windows Developer Mode for symlinks."),
+    ] = False,
 ) -> None:
     """Safely fix user PATH and Git Windows settings with automatic backup and rollback."""
+    if symlinks:
+        console.print("[bold cyan]Windows Developer Mode / Symlinks Guide[/bold cyan]")
+        console.print("1. Open Settings -> System -> For developers: [bold]start ms-settings:developers[/bold]")
+        console.print("2. Turn ON [bold]Developer Mode[/bold] (allows unprivileged symlinks).")
+        console.print(
+            "3. Or run in elevated PowerShell:\n"
+            '   [dim]reg add "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock" '
+            "/v AllowDevelopmentWithoutDevApps /t REG_DWORD /d 1 /f[/dim]"
+        )
+        return
     if rollback:
         restored = rollback_last_fix()
         if restored is None:
@@ -973,11 +987,47 @@ def watch(
 
 
 @app.command()
-def mcp() -> None:
-    """Start a stdio MCP (Model Context Protocol) server for Claude Code / Cursor / AI agents."""
-    from win_dev_doctor.mcp_server import serve_stdio
+def mcp(
+    transport: Annotated[
+        str,
+        typer.Option("--transport", help="MCP transport: 'stdio' (default) or 'http'."),
+    ] = "stdio",
+    port: Annotated[
+        int,
+        typer.Option("--port", help="Port for HTTP MCP transport (default: 8765)."),
+    ] = 8765,
+) -> None:
+    """Start an MCP (Model Context Protocol) server for Claude Code / Cursor / AI agents."""
+    from win_dev_doctor.mcp_server import serve_http, serve_stdio
 
+    mode = transport.strip().lower()
+    if mode == "http":
+        console.print(f"[green]Starting HTTP MCP server on http://127.0.0.1:{port}/mcp[/green]")
+        serve_http(port=port)
+        return
+    if mode != "stdio":
+        console.print(f"[red]Unknown transport '{transport}'. Use 'stdio' or 'http'.[/red]")
+        raise typer.Exit(code=2)
     serve_stdio()
+
+
+@app.command()
+def tui() -> None:
+    """Interactive terminal menu for browsing health checks, ports, and caches."""
+    while True:
+        console.print("\n[bold cyan]win-dev-doctor TUI[/bold cyan]")
+        console.print("[1] Run health check   [2] List dev ports   [3] Scan caches   [q] Quit")
+        choice = typer.prompt("Select action", default="q").strip().lower()
+        if choice in ("q", "quit", "exit"):
+            break
+        if choice == "1":
+            check()
+        elif choice == "2":
+            ports()
+        elif choice == "3":
+            clean(yes=False)
+        else:
+            console.print("[yellow]Unknown option. Choose 1, 2, 3, or q.[/yellow]")
 
 
 def main() -> None:

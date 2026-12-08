@@ -112,3 +112,13 @@ def test_mcp_preview_fixes_and_generate_report(tmp_path) -> None:
     report_data = json.loads(report_resp["result"]["content"][0]["text"])
     assert report_data["format"] == "html"
     assert "<!DOCTYPE html>" in out_html.read_text(encoding="utf-8")
+
+
+def test_mcp_tools_include_safety_annotations() -> None:
+    tools_resp = handle_jsonrpc_message({"jsonrpc": "2.0", "id": 30, "method": "tools/list"})
+    assert tools_resp is not None
+    by_name = {tool["name"]: tool for tool in tools_resp["result"]["tools"]}
+    assert by_name["run_health_check"]["annotations"] == {"readOnlyHint": True, "destructiveHint": False}
+    assert by_name["preview_fixes"]["annotations"] == {"readOnlyHint": True, "destructiveHint": False}
+    assert by_name["kill_port"]["annotations"] == {"readOnlyHint": False, "destructiveHint": True}
+    assert by_name["clean_caches"]["annotations"] == {"readOnlyHint": False, "destructiveHint": True}

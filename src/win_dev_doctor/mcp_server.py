@@ -20,6 +20,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "run_health_check",
         "title": "Run Windows Developer Health Checks",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False},
         "description": (
             "Run modular Windows developer environment diagnostics (PATH, env vars, "
             "LongPathsEnabled, symlinks, toolchain, git, WSL, ports, caches, Defender)."
@@ -37,12 +38,14 @@ MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "inspect_path",
         "title": "Audit Windows PATH",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False},
         "description": "Find missing directories, duplicate entries, and shadowed dev binaries in PATH.",
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
         "name": "list_ports",
         "title": "List Listening TCP Ports",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False},
         "description": "Inspect active listening TCP ports and owning processes (PID, name, exe).",
         "inputSchema": {
             "type": "object",
@@ -61,6 +64,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "kill_port",
         "title": "Kill Process on TCP Port",
+        "annotations": {"readOnlyHint": False, "destructiveHint": True},
         "description": "Terminate the process listening on a given local TCP port.",
         "inputSchema": {
             "type": "object",
@@ -77,12 +81,14 @@ MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "scan_caches",
         "title": "Scan Developer Package Caches",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False},
         "description": "Measure reclaimable space in pip, uv, npm, pnpm, yarn, cargo, ruff, gradle, nuget.",
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
         "name": "clean_caches",
         "title": "Clean Developer Package Caches",
+        "annotations": {"readOnlyHint": False, "destructiveHint": True},
         "description": "Safely clean specific developer caches (defaults to dry_run=true for safety).",
         "inputSchema": {
             "type": "object",
@@ -102,6 +108,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "preview_fixes",
         "title": "Preview Safe PATH & Git Fixes",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False},
         "description": (
             "Dry-run preview of safe user PATH cleanup (missing/duplicate entries) "
             "and recommended Windows Git settings without modifying anything."
@@ -123,6 +130,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "generate_report",
         "title": "Generate Diagnostic Report",
+        "annotations": {"readOnlyHint": False, "destructiveHint": False},
         "description": (
             "Generate a shareable Markdown or standalone HTML diagnostic report "
             "with local usernames redacted by default."

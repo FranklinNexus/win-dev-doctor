@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import importlib.metadata
 import inspect
 import pkgutil
 from collections.abc import Iterable
@@ -44,6 +45,22 @@ def discover_checks(selected_ids: Iterable[str] | None = None) -> list[BaseCheck
                 and obj.id
             ):
                 discovered[obj.id] = obj()
+
+    for ep in importlib.metadata.entry_points(group="win_dev_doctor.checks"):
+        try:
+            loaded = ep.load()
+            if (
+                inspect.isclass(loaded)
+                and issubclass(loaded, BaseCheck)
+                and loaded is not BaseCheck
+                and not inspect.isabstract(loaded)
+                and loaded.id
+            ):
+                discovered.setdefault(loaded.id, loaded())
+            elif isinstance(loaded, BaseCheck) and loaded.id:
+                discovered.setdefault(loaded.id, loaded)
+        except Exception:
+            continue
 
     checks = sorted(discovered.values(), key=lambda c: (c.order, c.id))
 

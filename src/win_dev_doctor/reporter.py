@@ -54,35 +54,22 @@ def render_markdown_report(results: list[CheckResult], *, redact: bool = True) -
     return "\n".join(lines) + "\n"
 
 
-_STATUS_COLORS: dict[Status, tuple[str, str]] = {
-    Status.OK: ("#22c55e", "rgba(34, 197, 94, 0.14)"),
-    Status.INFO: ("#38bdf8", "rgba(56, 189, 248, 0.14)"),
-    Status.WARN: ("#eab308", "rgba(234, 179, 8, 0.14)"),
-    Status.FAIL: ("#ef4444", "rgba(239, 68, 68, 0.14)"),
-}
-
-
 def render_html_report(results: list[CheckResult], *, redact: bool = True) -> str:
-    """Format diagnostic results as a self-contained dark HTML dashboard."""
+    """Format diagnostic results as a self-contained HTML dashboard."""
     username = getpass.getuser()
     counts = Counter(r.status for r in results)
 
     summary_cards = []
     for status in (Status.OK, Status.WARN, Status.FAIL, Status.INFO):
-        fg, bg = _STATUS_COLORS[status]
         summary_cards.append(
-            f'<div class="kpi" style="border-color:{fg}40;background:{bg}">'
-            f'<span class="kpi-num" style="color:{fg}">{counts.get(status, 0)}</span>'
+            f'<div class="kpi status-{status.value}">'
+            f'<span class="kpi-num">{counts.get(status, 0)}</span>'
             f'<span class="kpi-label">{status.value.upper()}</span></div>'
         )
 
     rows = []
     for res in results:
-        fg, bg = _STATUS_COLORS[res.status]
-        badge = (
-            f'<span class="pill" style="color:{fg};background:{bg};border-color:{fg}55">'
-            f"{res.status.value.upper()}</span>"
-        )
+        badge = f'<span class="pill status-{res.status.value}">{res.status.value.upper()}</span>'
         summary_html = html.escape(_clean(res.summary, username, redact=redact))
         details_html = ""
         if res.details or res.fix_hint:
@@ -115,10 +102,35 @@ def render_html_report(results: list[CheckResult], *, redact: bool = True) -> st
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>win-dev-doctor Report (v{ver})</title>
 <style>
+  :root {{
+    color-scheme: dark;
+    --page: #0b1017; --text: #e6edf3; --surface: #111823; --header: #151e2b; --border: #263140;
+    --muted: #8b949e; --secondary: #9fb0c3;
+    --ok: #22c55e; --info: #38bdf8; --warn: #eab308; --fail: #ff7171;
+  }}
+  :root[data-theme="light"] {{
+    color-scheme: light;
+    --page: #fff; --text: #1f2937; --surface: #fff; --header: #f1f5f9; --border: #cbd5e1;
+    --muted: #475569; --secondary: #334155;
+    --ok: #166534; --info: #075985; --warn: #794400; --fail: #991b1b;
+  }}
+  .status-ok {{ --status: var(--ok); }}
+  .status-info {{ --status: var(--info); }}
+  .status-warn {{ --status: var(--warn); }}
+  .status-fail {{ --status: var(--fail); }}
+  .kpi, .pill {{
+    --tint: color-mix(in srgb, var(--status) 12%, var(--surface));
+    --outline: color-mix(in srgb, var(--status) 40%, var(--surface));
+  }}
+  #theme-toggle {{
+    padding: 6px 12px; font: inherit; color: var(--text); background: var(--header);
+    border: 1px solid var(--muted); border-radius: 6px; cursor: pointer;
+  }}
+  #theme-toggle[aria-pressed="true"] {{ background: var(--info); color: var(--page); }}
   * {{ box-sizing: border-box; }}
   body {{
     margin: 0; padding: 32px 20px;
-    background: #0b1017; color: #e6edf3;
+    background: var(--page); color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     line-height: 1.5;
   }}
@@ -128,35 +140,39 @@ def render_html_report(results: list[CheckResult], *, redact: bool = True) -> st
     align-items: center; margin-bottom: 24px;
   }}
   h1 {{ margin: 0; font-size: 26px; font-weight: 700; }}
-  h1 span {{ color: #38bdf8; }}
-  .meta {{ color: #8b949e; font-size: 13px; margin-top: 4px; }}
+  h1 span {{ color: var(--info); }}
+  .meta {{ color: var(--muted); font-size: 13px; margin-top: 4px; }}
   .kpis {{
     display: grid; grid-template-columns: repeat(4, minmax(110px, 1fr)); gap: 12px; margin-bottom: 24px;
   }}
   .kpi {{
-    border: 1px solid #30363d; border-radius: 10px; padding: 12px 16px;
+    border: 1px solid var(--outline); background: var(--tint); border-radius: 10px; padding: 12px 16px;
     display: flex; flex-direction: column;
   }}
-  .kpi-num {{ font-size: 26px; font-weight: 700; line-height: 1.1; }}
-  .kpi-label {{ font-size: 12px; color: #9fb0c3; margin-top: 4px; letter-spacing: 0.6px; }}
-  .card {{ background: #111823; border: 1px solid #263140; border-radius: 12px; overflow: hidden; }}
+  .kpi-num {{ color: var(--status); font-size: 26px; font-weight: 700; line-height: 1.1; }}
+  .kpi-label {{ font-size: 12px; color: var(--secondary); margin-top: 4px; letter-spacing: 0.6px; }}
+  .card {{
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  }}
   table {{ width: 100%; border-collapse: collapse; }}
-  th, td {{ text-align: left; padding: 14px 16px; border-bottom: 1px solid #1e2836; vertical-align: top; }}
+  th, td {{
+    text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--border); vertical-align: top;
+  }}
   th {{
-    background: #151e2b; font-size: 12px; text-transform: uppercase;
-    letter-spacing: 0.6px; color: #8b949e;
+    background: var(--header); font-size: 12px; text-transform: uppercase;
+    letter-spacing: 0.6px; color: var(--muted);
   }}
   tr:last-child td {{ border-bottom: none; }}
   .pill {{
-    display: inline-block; padding: 3px 10px; border-radius: 999px; border: 1px solid;
-    font-size: 11.5px; font-weight: 700; letter-spacing: 0.5px;
+    display: inline-block; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--outline);
+    background: var(--tint); color: var(--status); font-size: 11.5px; font-weight: 700; letter-spacing: 0.5px;
   }}
-  .chk-name {{ font-weight: 600; color: #f0f6fc; }}
-  .chk-meta {{ font-size: 12px; color: #7d8590; font-family: ui-monospace, Consolas, monospace; }}
-  .details {{ margin: 8px 0 0; padding-left: 18px; color: #9fb0c3; font-size: 13px; }}
-  .hint {{ margin-top: 8px; font-size: 12.5px; color: #cbd5e1; }}
+  .chk-name {{ font-weight: 600; color: var(--text); }}
+  .chk-meta {{ font-size: 12px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }}
+  .details {{ margin: 8px 0 0; padding-left: 18px; color: var(--secondary); font-size: 13px; }}
+  .hint {{ margin-top: 8px; font-size: 12.5px; color: var(--secondary); }}
   code {{
-    background: #0b1017; border: 1px solid #263140; border-radius: 6px;
+    background: var(--page); border: 1px solid var(--border); border-radius: 6px;
     padding: 2px 6px; font-family: ui-monospace, Consolas, monospace; font-size: 12px;
   }}
   @media (max-width: 680px) {{
@@ -171,6 +187,7 @@ def render_html_report(results: list[CheckResult], *, redact: bool = True) -> st
         <h1>win-dev-<span>doctor</span> report</h1>
         <div class="meta">v{ver} &middot; {os_info} &middot; Python {py_info}</div>
       </div>
+      <button type="button" id="theme-toggle" aria-pressed="false" hidden>Light mode</button>
     </header>
     <section class="kpis">{''.join(summary_cards)}</section>
     <div class="card">
@@ -180,6 +197,15 @@ def render_html_report(results: list[CheckResult], *, redact: bool = True) -> st
       </table>
     </div>
   </div>
+<script>
+  const toggle = document.getElementById("theme-toggle");
+  toggle.hidden = false;
+  toggle.addEventListener("click", () => {{
+    const light = toggle.getAttribute("aria-pressed") !== "true";
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+    toggle.setAttribute("aria-pressed", String(light));
+  }});
+</script>
 </body>
 </html>
 """

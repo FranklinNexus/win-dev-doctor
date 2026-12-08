@@ -14,17 +14,15 @@ class PowerPlanCheck(BaseCheck):
     category = "windows"
     order = 46
 
-    def run(self) -> list[CheckResult]:
+    def run(self) -> CheckResult:
         if sys.platform != "win32":
-            return [
-                CheckResult(
-                    self.id,
-                    self.name,
-                    self.category,
-                    Status.INFO,
-                    "Windows-only check (skipped on this OS).",
-                )
-            ]
+            return CheckResult(
+                self.id,
+                self.name,
+                self.category,
+                Status.INFO,
+                "Windows-only check (skipped on this OS).",
+            )
 
         try:
             proc = subprocess.run(
@@ -35,50 +33,42 @@ class PowerPlanCheck(BaseCheck):
                 check=False,
             )
         except OSError as exc:
-            return [
-                CheckResult(
-                    self.id,
-                    self.name,
-                    self.category,
-                    Status.INFO,
-                    f"Could not query powercfg: {exc}",
-                )
-            ]
+            return CheckResult(
+                self.id,
+                self.name,
+                self.category,
+                Status.INFO,
+                f"Could not query powercfg: {exc}",
+            )
 
         out = (proc.stdout or "").strip()
         if proc.returncode != 0 or not out:
-            return [
-                CheckResult(
-                    self.id,
-                    self.name,
-                    self.category,
-                    Status.INFO,
-                    "Could not determine active Windows Power Plan.",
-                )
-            ]
+            return CheckResult(
+                self.id,
+                self.name,
+                self.category,
+                Status.INFO,
+                "Could not determine active Windows Power Plan.",
+            )
 
         low = out.lower()
         if "power saver" in low:
-            return [
-                CheckResult(
-                    self.id,
-                    self.name,
-                    self.category,
-                    Status.WARN,
-                    "Active power plan is Power Saver (may throttle builds).",
-                    details=out,
-                    fix_hint="Switch to Balanced or High Performance in Power Options.",
-                )
-            ]
+            return CheckResult(
+                self.id,
+                self.name,
+                self.category,
+                Status.WARN,
+                "Active power plan is Power Saver (may throttle builds).",
+                details=out,
+                fix_hint="Switch to Balanced or High Performance in Power Options.",
+            )
         if "high performance" in low or "ultimate performance" in low:
-            return [
-                CheckResult(
-                    self.id,
-                    self.name,
-                    self.category,
-                    Status.OK,
-                    "High/Ultimate Performance power plan active.",
-                    details=out,
-                )
-            ]
-        return [CheckResult(self.id, self.name, self.category, Status.INFO, f"Active power plan: {out}")]
+            return CheckResult(
+                self.id,
+                self.name,
+                self.category,
+                Status.OK,
+                "High/Ultimate Performance power plan active.",
+                details=out,
+            )
+        return CheckResult(self.id, self.name, self.category, Status.INFO, f"Active power plan: {out}")

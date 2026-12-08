@@ -15,41 +15,35 @@ class AppAliasesCheck(BaseCheck):
     category = "path"
     order = 16
 
-    def run(self) -> list[CheckResult]:
+    def run(self) -> CheckResult:
         if sys.platform != "win32":
-            return [
-                CheckResult(
-                    self.id,
-                    self.name,
-                    self.category,
-                    Status.INFO,
-                    "Windows-only check (skipped on this OS).",
-                )
-            ]
-
-        resolved = shutil.which("python")
-        if not resolved:
-            return [CheckResult(self.id, self.name, self.category, Status.INFO, "python not found on PATH.")]
-
-        norm = os.path.normcase(os.path.abspath(resolved))
-        if f"{os.sep}microsoft{os.sep}windowsapps{os.sep}" in norm:
-            return [
-                CheckResult(
-                    self.id,
-                    self.name,
-                    self.category,
-                    Status.WARN,
-                    f"WindowsApps stub shadows python ({resolved}).",
-                    fix_hint="Move real Python above %LOCALAPPDATA%\\Microsoft\\WindowsApps in User PATH.",
-                )
-            ]
-
-        return [
-            CheckResult(
+            return CheckResult(
                 self.id,
                 self.name,
                 self.category,
-                Status.OK,
-                f"python resolves to {resolved} (not WindowsApps stub).",
+                Status.INFO,
+                "Windows-only check (skipped on this OS).",
             )
-        ]
+
+        resolved = shutil.which("python")
+        if not resolved:
+            return CheckResult(self.id, self.name, self.category, Status.INFO, "python not found on PATH.")
+
+        norm = os.path.normcase(os.path.abspath(resolved))
+        if f"{os.sep}microsoft{os.sep}windowsapps{os.sep}" in norm:
+            return CheckResult(
+                self.id,
+                self.name,
+                self.category,
+                Status.WARN,
+                f"WindowsApps stub shadows python ({resolved}).",
+                fix_hint="Move real Python above %LOCALAPPDATA%\\Microsoft\\WindowsApps in User PATH.",
+            )
+
+        return CheckResult(
+            self.id,
+            self.name,
+            self.category,
+            Status.OK,
+            f"python resolves to {resolved} (not WindowsApps stub).",
+        )

@@ -9,7 +9,7 @@ from win_dev_doctor.models import Status
 def test_app_aliases_non_windows(monkeypatch) -> None:
     monkeypatch.setattr("win_dev_doctor.checks.app_aliases.sys.platform", "darwin")
     res = AppAliasesCheck().run()
-    assert res[0].status == Status.INFO
+    assert res.status == Status.INFO
 
 
 def test_app_aliases_warns_when_windowsapps_wins(monkeypatch) -> None:
@@ -19,7 +19,7 @@ def test_app_aliases_warns_when_windowsapps_wins(monkeypatch) -> None:
         lambda name: r"C:\Users\dev\AppData\Local\Microsoft\WindowsApps\python.exe",
     )
     res = AppAliasesCheck().run()
-    assert res[0].status == Status.WARN
+    assert res.status == Status.WARN
 
 
 def test_app_aliases_ok_for_real_python(monkeypatch) -> None:
@@ -29,4 +29,4 @@ def test_app_aliases_ok_for_real_python(monkeypatch) -> None:
         lambda name: r"C:\Python312\python.exe",
     )
     res = AppAliasesCheck().run()
-    assert res[0].status == Status.OK
+    assert res.status == Status.OK

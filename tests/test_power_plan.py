@@ -11,7 +11,7 @@ from win_dev_doctor.models import Status
 def test_power_plan_non_windows(monkeypatch) -> None:
     monkeypatch.setattr("win_dev_doctor.checks.power_plan.sys.platform", "linux")
     res = PowerPlanCheck().run()
-    assert res[0].status == Status.INFO
+    assert res.status == Status.INFO
 
 
 def test_power_plan_power_saver_warns(monkeypatch) -> None:
@@ -24,7 +24,7 @@ def test_power_plan_power_saver_warns(monkeypatch) -> None:
         ),
     )
     res = PowerPlanCheck().run()
-    assert res[0].status == Status.WARN
+    assert res.status == Status.WARN
 
 
 def test_power_plan_high_performance_ok(monkeypatch) -> None:
@@ -37,4 +37,4 @@ def test_power_plan_high_performance_ok(monkeypatch) -> None:
         ),
     )
     res = PowerPlanCheck().run()
-    assert res[0].status == Status.OK
+    assert res.status == Status.OK

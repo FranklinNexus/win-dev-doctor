@@ -786,7 +786,10 @@ def fix(
     """Safely fix user PATH and Git Windows settings with automatic backup and rollback."""
     if symlinks:
         console.print("[bold cyan]Windows Developer Mode / Symlinks Guide[/bold cyan]")
-        console.print("1. Open Settings -> System -> For developers: [bold]start ms-settings:developers[/bold]")
+        console.print(
+            "1. Open Settings -> System -> For developers: "
+            "[bold]start ms-settings:developers[/bold]"
+        )
         console.print("2. Turn ON [bold]Developer Mode[/bold] (allows unprivileged symlinks).")
         console.print(
             "3. Or run in elevated PowerShell:\n"

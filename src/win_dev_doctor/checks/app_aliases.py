@@ -29,8 +29,8 @@ class AppAliasesCheck(BaseCheck):
         if not resolved:
             return CheckResult(self.id, self.name, self.category, Status.INFO, "python not found on PATH.")
 
-        norm = os.path.normcase(os.path.abspath(resolved))
-        if f"{os.sep}microsoft{os.sep}windowsapps{os.sep}" in norm:
+        norm = resolved.replace("\\", "/").lower()
+        if "/microsoft/windowsapps/" in norm:
             return CheckResult(
                 self.id,
                 self.name,

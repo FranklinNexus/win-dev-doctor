@@ -104,6 +104,8 @@ disable ANSI colors and styling. Both flags also work with `--json`.
 ```powershell
 wdd path               # Missing dirs, duplicates, shadowed binaries
 wdd path --all         # Full resolution order
+wdd path --export before.json  # Save the persisted system and user PATH on Windows (.json or .txt)
+wdd path --diff before.json    # Show changes in PATH entries or their order since the snapshot
 wdd path --fix         # Back up and remove missing/duplicate user PATH entries
 wdd fix --dry-run      # Preview PATH & Git fixes before applying
 wdd fix                # Apply fixes with automatic JSON backup

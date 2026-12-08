@@ -23,6 +23,7 @@ from win_dev_doctor.checks.ports import kill_port, list_listening_ports
 from win_dev_doctor.fixer import apply_fixes, rollback_last_fix
 from win_dev_doctor.mcp_setup import CLIENTS, configure_client, detect_installed_clients
 from win_dev_doctor.models import CheckResult, Status
+from win_dev_doctor.path_snapshot import collect_path_snapshot, diff_snapshot, export_snapshot
 from win_dev_doctor.registry import discover_checks
 from win_dev_doctor.reporter import export_diagnostic_bundle, render_html_report, render_markdown_report
 
@@ -473,8 +474,27 @@ def path_cmd(
         bool,
         typer.Option("--no-color", help="Disable ANSI colors and styling for plain-text logs."),
     ] = False,
+    export: Annotated[
+        Path | None, typer.Option("--export", help="Save user and system PATH to .json or .txt.")
+    ] = None,
+    diff: Annotated[
+        Path | None, typer.Option("--diff", help="Compare current PATH to an exported snapshot.")
+    ] = None,
 ) -> None:
     """Analyze Windows PATH for missing directories, duplicates, and shadowed binaries."""
+    if export is not None or diff is not None:
+        if (export is not None and diff is not None) or fix or show_all or json_out:
+            raise typer.BadParameter("Use --export or --diff on its own.")
+        try:
+            snapshot = collect_path_snapshot()
+            if export is not None:
+                export_snapshot(export, snapshot)
+                typer.echo(f"Saved PATH snapshot to {export}")
+            elif diff is not None:
+                typer.echo(diff_snapshot(diff, snapshot))
+        except (OSError, ValueError) as exc:
+            raise typer.BadParameter(str(exc)) from exc
+        return
     output = Console(color_system=None) if no_color else console
     if fix:
         _run_fix_flow(dry_run=False, yes=yes, fix_path=True, fix_git=False, output=output)

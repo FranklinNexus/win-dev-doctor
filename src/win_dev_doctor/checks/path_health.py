@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import stat
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -31,29 +32,42 @@ class PathReport:
     shadows: dict[str, list[str]] = field(default_factory=dict)
 
 
+def _path_key(path: Path, info: os.stat_result | None) -> tuple[int, int] | str:
+    """Use the filesystem's identity when available, keeping spelling for display."""
+    if info is None:
+        # A dangling link has no target identity. Report the missing entry itself.
+        return os.path.normcase(os.path.abspath(path))
+    if info.st_ino:
+        return info.st_dev, info.st_ino
+    return os.path.normcase(os.path.realpath(path))
+
+
 def inspect_path(path_env: str | None = None) -> PathReport:
     """Inspect PATH entries for missing dirs, duplicates, and shadowed executables."""
     raw = os.environ.get("PATH", "") if path_env is None else path_env
     sep = os.pathsep
     entries = [p.strip().strip('"') for p in raw.split(sep) if p.strip().strip('"')]
 
-    seen_norm: set[str] = set()
+    seen: set[tuple[int, int] | str] = set()
     missing: list[str] = []
     duplicates: list[str] = []
     unique_existing: list[Path] = []
 
     for entry in entries:
-        expanded = os.path.expandvars(entry)
-        norm = os.path.normcase(os.path.normpath(expanded))
-        if norm in seen_norm:
+        path_obj = Path(os.path.expandvars(entry))
+        try:
+            info = path_obj.stat()
+        except OSError:
+            info = None
+        key = _path_key(path_obj, info)
+        if key in seen:
             duplicates.append(entry)
             continue
-        seen_norm.add(norm)
+        seen.add(key)
 
-        path_obj = Path(expanded)
-        if not path_obj.exists():
+        if info is None:
             missing.append(entry)
-        elif path_obj.is_dir():
+        elif stat.S_ISDIR(info.st_mode):
             unique_existing.append(path_obj)
 
     shadows: dict[str, list[str]] = {}

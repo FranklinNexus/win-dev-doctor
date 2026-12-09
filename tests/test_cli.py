@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -599,6 +600,43 @@ def test_report_quiet_keeps_stdout_report_without_output(monkeypatch) -> None:
     assert result.exit_code == 0
     assert "# win-dev-doctor Report" in result.stdout
     assert "Stub Check" in result.stdout
+
+
+def test_setup_status_inspects_all_clients_without_writing(tmp_path, monkeypatch) -> None:
+    clients = ("claude-code", "claude-desktop", "cursor", "vscode")
+    paths = {cid: tmp_path / cid / "config.json" for cid in clients}
+    monkeypatch.setattr("win_dev_doctor.mcp_setup.resolve_client_path", paths.__getitem__)
+    monkeypatch.setattr("win_dev_doctor.cli.console", Console(width=180, color_system=None))
+    fixtures = {
+        "claude-code": {"mcpServers": {"other": {"command": "other"}}},
+        "cursor": {"mcpServers": {"win-dev-doctor": {"command": "missing-wdd-launcher"}}},
+        "vscode": {"servers": {"win-dev-doctor": {"command": sys.executable}}},
+    }
+    for cid, config in fixtures.items():
+        paths[cid].parent.mkdir()
+        paths[cid].write_text(json.dumps(config), encoding="utf-8-sig")
+    originals = {p: p.read_bytes() for p in paths.values() if p.exists()}
+
+    result = runner.invoke(app, ["setup", "--status"])
+
+    assert result.exit_code == 0
+    expected = {
+        "Claude Desktop": "missing", "Claude Code": "missing", "Cursor": "stale", "VS Code": "registered",
+    }
+    for client, status in expected.items():
+        assert any(client in line and status in line for line in result.stdout.splitlines())
+    assert not paths["claude-desktop"].parent.exists()
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == originals
+
+
+def test_setup_status_reports_invalid_config_for_selected_client(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".mcp.json").write_text("{invalid", encoding="utf-8")
+    result = runner.invoke(app, ["setup", "--status", "--client", "claude-code"])
+    assert result.exit_code == 1
+    assert "error" in result.stdout
+    assert "Cursor" not in result.stdout
+    assert (tmp_path / ".mcp.json").read_text(encoding="utf-8") == "{invalid"
 
 
 def test_setup_dry_run_explicit_client(tmp_path, monkeypatch) -> None:

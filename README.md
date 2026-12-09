@@ -63,6 +63,11 @@ wdd check --plain       # ASCII status tags like [WARN] and borders without colo
 Use `--strict` (or its alias `--fail-on-warn`) in CI or pre-commit hooks when warnings should fail the check.
 It also works with `--json`, which still prints the full report.
 
+To validate saved reports in CI, run `wdd schema > wdd.schema.json` and pass
+the file to a JSON Schema (Draft 2020-12) validator. The same schema accepts
+both `wdd check --json` (including `--benchmark`) and `wdd path --json`
+(including `--all`).
+
 ### Check the developer environment before committing
 
 Add the hook to your project's `.pre-commit-config.yaml`. Replace `<rev>` with

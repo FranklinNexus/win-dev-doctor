@@ -92,6 +92,42 @@ def build_server_entry(spec: ClientSpec, *, use_uvx: bool = True) -> dict[str, A
     return entry
 
 
+def _read_config(path: Path, spec: ClientSpec) -> tuple[dict[str, Any], dict[str, Any]]:
+    raw = path.read_text(encoding="utf-8-sig")
+    data = json.loads(raw) if raw.strip() else {}
+    if not isinstance(data, dict):
+        raise ValueError("Expected top-level JSON object.")
+    servers = data.get(spec.root_key)
+    if servers is None:
+        servers = {}
+    if not isinstance(servers, dict):
+        raise ValueError(f"Expected `{spec.root_key}` to be a JSON object.")
+    return data, servers
+
+
+def registration_status(client_id: str) -> tuple[str, str]:
+    """Inspect a client's registration without starting its launcher or changing its config."""
+    path = resolve_client_path(client_id)
+    try:
+        _, servers = _read_config(path, CLIENTS[client_id])
+    except FileNotFoundError:
+        return "missing", "No config file"
+    except (OSError, ValueError) as exc:
+        return "error", str(exc)
+
+    if "win-dev-doctor" not in servers:
+        return "missing", "No win-dev-doctor entry"
+    entry = servers["win-dev-doctor"]
+    command = entry.get("command") if isinstance(entry, dict) else None
+    if not isinstance(command, str) or not command.strip():
+        return "error", "Expected a launcher command"
+    try:
+        resolved = shutil.which(command)
+    except (OSError, ValueError) as exc:
+        return "error", str(exc)
+    return ("registered", resolved) if resolved else ("stale", f"Launcher not found: {command}")
+
+
 def configure_client(
     client_id: str,
     *,
@@ -105,27 +141,9 @@ def configure_client(
     spec = CLIENTS[client_id]
     cfg_path = resolve_client_path(client_id, home=home, cwd=cwd)
 
-    if cfg_path.exists():
-        try:
-            raw_text = cfg_path.read_text(encoding="utf-8-sig")
-            data = json.loads(raw_text) if raw_text.strip() else {}
-        except (OSError, json.JSONDecodeError) as exc:
-            return SetupAction(
-                client_id=client_id,
-                client_name=spec.name,
-                config_path=cfg_path,
-                status="error",
-                error=f"Invalid or unreadable JSON: {exc}",
-            )
-        if not isinstance(data, dict):
-            return SetupAction(
-                client_id=client_id,
-                client_name=spec.name,
-                config_path=cfg_path,
-                status="error",
-                error="Expected top-level JSON object.",
-            )
-    else:
+    try:
+        data, servers = _read_config(cfg_path, spec)
+    except FileNotFoundError:
         if remove:
             return SetupAction(
                 client_id=client_id,
@@ -133,18 +151,14 @@ def configure_client(
                 config_path=cfg_path,
                 status="not_found",
             )
-        data = {}
-
-    servers = data.get(spec.root_key)
-    if servers is None:
-        servers = {}
-    if not isinstance(servers, dict):
+        data, servers = {}, {}
+    except (OSError, ValueError) as exc:
         return SetupAction(
             client_id=client_id,
             client_name=spec.name,
             config_path=cfg_path,
             status="error",
-            error=f"Expected `{spec.root_key}` to be a JSON object.",
+            error=f"Invalid or unreadable config: {exc}",
         )
 
     if remove:

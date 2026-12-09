@@ -153,11 +153,17 @@ Auto-configure **Claude Desktop, Claude Code, Cursor, or VS Code** in one comman
 
 ```powershell
 wdd config                                # Show detected AI clients & config paths
+wdd setup --status                        # Inspect registrations without changing config files
 wdd setup --dry-run                       # Preview config changes
 wdd setup                                 # Register in detected clients
 wdd setup --client claude-desktop,cursor  # Target specific clients
 wdd ports --watch                         # Live-refresh listening dev ports
 ```
+
+`wdd setup --status` checks all four clients, including ones with no config file.
+Use `--client cursor,vscode` to narrow the list. A registered launcher is
+resolved using the current environment; a stale launcher could not be found.
+The check does not start any servers.
 
 Or add manually to your MCP config (`claude_desktop_config.json`, `.mcp.json`, or Cursor MCP settings):
 

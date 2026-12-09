@@ -253,6 +253,24 @@ def test_check_json_subset() -> None:
     assert [item["id"] for item in data] == ["path", "long-paths"]
 
 
+def test_schema_describes_check_and_path_reports() -> None:
+    result = runner.invoke(app, ["schema"])
+    assert result.exit_code == 0
+    schema = json.loads(result.stdout)
+    assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+    branches = {branch["type"]: branch for branch in schema["oneOf"]}
+
+    check = branches["array"]["items"]
+    finding = CheckResult(check_id="demo", name="Demo", category="test", status=Status.OK, summary="OK")
+    assert set(check["required"]) == finding.to_dict().keys()
+    assert set(check["properties"]["status"]["enum"]) == {status.value for status in Status}
+    assert check["properties"]["duration_ms"]["type"] == "number"
+
+    path = runner.invoke(app, ["path", "--json"])
+    assert path.exit_code == 0
+    assert set(branches["object"]["required"]) == json.loads(path.stdout).keys()
+
+
 @pytest.mark.parametrize("flag", ["--strict", "--fail-on-warn"])
 @pytest.mark.parametrize("json_out", [False, True])
 @pytest.mark.parametrize(

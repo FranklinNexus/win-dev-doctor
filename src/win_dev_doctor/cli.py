@@ -26,6 +26,7 @@ from win_dev_doctor.models import CheckResult, Status
 from win_dev_doctor.path_snapshot import collect_path_snapshot, diff_snapshot, export_snapshot
 from win_dev_doctor.registry import discover_checks
 from win_dev_doctor.reporter import export_diagnostic_bundle, render_html_report, render_markdown_report
+from win_dev_doctor.schemas import REPORT_SCHEMA
 
 app = typer.Typer(
     name="wdd",
@@ -117,6 +118,12 @@ def version(
         console.print(f"Python: {platform.python_version()}")
         console.print(f"Platform: {platform.platform()}")
         console.print(f"Checks: {len(discover_checks())}")
+
+
+@app.command()
+def schema() -> None:
+    """Print the JSON Schema for check --json and path --json reports."""
+    typer.echo(json.dumps(REPORT_SCHEMA, indent=2))
 
 
 @app.command()

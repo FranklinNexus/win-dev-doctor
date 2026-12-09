@@ -15,8 +15,10 @@ from rich.console import Console
 from rich.live import Live
 from rich.panel import Panel
 from rich.table import Table
+from rich.text import Text
 
 from win_dev_doctor import __version__
+from win_dev_doctor.check_diff import read_statuses, status_change
 from win_dev_doctor.checks.caches import clean_cache_dir, format_bytes, scan_caches
 from win_dev_doctor.checks.path_health import inspect_path
 from win_dev_doctor.checks.ports import kill_port, list_listening_ports
@@ -124,6 +126,32 @@ def version(
 def schema() -> None:
     """Print the JSON Schema for check --json and path --json reports."""
     typer.echo(json.dumps(REPORT_SCHEMA, indent=2))
+
+
+@app.command()
+def diff(before: Path, after: Path) -> None:
+    """Compare check statuses in two saved wdd check --json reports."""
+    try:
+        old = read_statuses(before)
+        new = read_statuses(after)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+
+    table = Table("Check", "Before", "After", "Change", title="Check status changes")
+    for check_id in sorted(old.keys() | new.keys()):
+        previous, current = old.get(check_id), new.get(check_id)
+        if previous == current:
+            continue
+        table.add_row(
+            Text(check_id),
+            STATUS_BADGE[previous] if previous is not None else "-",
+            STATUS_BADGE[current] if current is not None else "-",
+            status_change(previous, current),
+        )
+    if table.row_count:
+        console.print(table)
+    else:
+        console.print("No check status changes.")
 
 
 @app.command()

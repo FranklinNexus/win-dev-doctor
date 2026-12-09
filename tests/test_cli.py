@@ -253,6 +253,54 @@ def test_check_json_subset() -> None:
     assert [item["id"] for item in data] == ["path", "long-paths"]
 
 
+def test_diff_compares_check_statuses_by_id(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr("win_dev_doctor.cli.console", Console(width=100, color_system=None))
+    before = tmp_path / "before.json"
+    after = tmp_path / "after.json"
+    old = {"stable": "ok", "fixed": "fail", "regression": "info", "worse": "warn", "absent": "warn"}
+    new = {"new-check": "fail", "regression": "warn", "worse": "fail", "fixed": "ok", "stable": "ok"}
+    for path, statuses in [(before, old), (after, new)]:
+        path.write_text(json.dumps([{"id": k, "status": v} for k, v in statuses.items()]), encoding="utf-16")
+
+    result = runner.invoke(app, ["diff", str(before), str(after)])
+
+    assert result.exit_code == 0
+    assert "stable" not in result.stdout
+    for check_id, expected in [
+        ("fixed", ("FAIL", "OK", "Resolved")),
+        ("regression", ("INFO", "WARN", "New issue")),
+        ("worse", ("WARN", "FAIL", "Changed")),
+        ("new-check", ("-", "FAIL", "New issue")),
+        ("absent", ("WARN", "-", "Not in after")),
+    ]:
+        row = next(line for line in result.stdout.splitlines() if check_id in line)
+        assert all(value in row for value in expected)
+
+
+def test_diff_ignores_timing_and_detail_changes(tmp_path) -> None:
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    for path, duration in [(a, 1), (b, 3)]:
+        row = {"id": "path", "status": "ok", "duration_ms": duration, "summary": f"took {duration} ms"}
+        path.write_text(json.dumps([row]), encoding="utf-8")
+    result = runner.invoke(app, ["diff", str(a), str(b)])
+    assert result.exit_code == 0
+    assert "No check status changes" in result.stdout
+
+
+@pytest.mark.parametrize(("report", "error"), [
+    ({"entries": []}, "expected a JSON array"),
+    ([{"id": "git", "status": "unknown"}], "invalid status"),
+    ([{"id": "git", "status": "ok"}] * 2, "duplicate check ID"),
+])
+def test_diff_rejects_invalid_report(tmp_path, monkeypatch, report, error) -> None:
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "invalid.json"
+    path.write_text(json.dumps(report), encoding="utf-8")
+    result = runner.invoke(app, ["diff", path.name, path.name])
+    assert result.exit_code == 2
+    assert error in result.output
+
+
 def test_schema_describes_check_and_path_reports() -> None:
     result = runner.invoke(app, ["schema"])
     assert result.exit_code == 0

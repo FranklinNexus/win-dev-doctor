@@ -16,6 +16,28 @@ from win_dev_doctor.reporter import render_html_report, render_markdown_report
 
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 
+# Each entry supplies a description for discovery and a user message for invocation.
+MCP_PROMPTS = {
+    "troubleshoot-port": (
+        "Find out which process is using a local TCP port.",
+        "Help me troubleshoot a busy local TCP port. Ask which port if I haven't specified "
+        "one, then use list_ports with that port. Show the listening process and PID, "
+        "and explain my options before asking whether I want to stop it.",
+    ),
+    "fix-windows-path": (
+        "Inspect PATH and preview repairs to missing or duplicate entries.",
+        "Use inspect_path to find missing directories, duplicates and shadowed executables. "
+        "Use preview_fixes with fix_path=true and fix_git=false to show which user PATH "
+        "entries would be removed. Explain how those changes would affect my commands.",
+    ),
+    "clean-dev-disk": (
+        "Find large developer caches and preview the space a cleanup would reclaim.",
+        "Use scan_caches to show my largest package caches and their sizes. Ask which "
+        "caches I want to clean, then use clean_caches with those targets and dry_run=true. "
+        "Show the estimated space savings and ask for confirmation before deleting files.",
+    ),
+}
+
 MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "run_health_check",
@@ -341,7 +363,7 @@ def handle_jsonrpc_message(msg: dict[str, Any]) -> dict[str, Any] | None:
             "id": msg_id,
             "result": {
                 "protocolVersion": version,
-                "capabilities": {"tools": {"listChanged": False}},
+                "capabilities": {"tools": {"listChanged": False}, "prompts": {"listChanged": False}},
                 "serverInfo": {
                     "name": "win-dev-doctor",
                     "title": "Win Dev Doctor MCP",
@@ -356,6 +378,28 @@ def handle_jsonrpc_message(msg: dict[str, Any]) -> dict[str, Any] | None:
 
     if method == "ping":
         return {"jsonrpc": "2.0", "id": msg_id, "result": {}}
+
+    if method == "prompts/list":
+        prompts = [
+            {"name": name, "description": description}
+            for name, (description, _) in MCP_PROMPTS.items()
+        ]
+        return {"jsonrpc": "2.0", "id": msg_id, "result": {"prompts": prompts}}
+
+    if method == "prompts/get":
+        name = params.get("name") if isinstance(params, dict) else None
+        if not isinstance(name, str) or name not in MCP_PROMPTS:
+            error = {"code": -32602, "message": "Unknown prompt name"}
+            return {"jsonrpc": "2.0", "id": msg_id, "error": error}
+        if params.get("arguments", {}) != {}:
+            error = {"code": -32602, "message": "This prompt takes no arguments"}
+            return {"jsonrpc": "2.0", "id": msg_id, "error": error}
+        description, text = MCP_PROMPTS[name]
+        result = {
+            "description": description,
+            "messages": [{"role": "user", "content": {"type": "text", "text": text}}],
+        }
+        return {"jsonrpc": "2.0", "id": msg_id, "result": result}
 
     if method == "tools/list":
         return {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": MCP_TOOLS}}

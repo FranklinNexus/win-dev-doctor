@@ -5,6 +5,8 @@ from __future__ import annotations
 import io
 import json
 
+import pytest
+
 from win_dev_doctor.mcp_server import handle_jsonrpc_message, serve_stdio
 
 
@@ -20,6 +22,7 @@ def test_mcp_initialize_and_tools_list() -> None:
     assert init_resp is not None
     assert init_resp["result"]["protocolVersion"] == "2025-11-25"
     assert init_resp["result"]["serverInfo"]["name"] == "win-dev-doctor"
+    assert "prompts" in init_resp["result"]["capabilities"]
 
     # Notification must return None
     assert handle_jsonrpc_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
@@ -35,6 +38,39 @@ def test_mcp_initialize_and_tools_list() -> None:
         "scan_caches",
         "clean_caches",
     }.issubset(tool_names)
+
+
+def test_list_and_get_troubleshooting_prompts() -> None:
+    listed = handle_jsonrpc_message({"jsonrpc": "2.0", "id": 1, "method": "prompts/list"})
+    assert listed is not None
+    prompts = {p["name"]: p for p in listed["result"]["prompts"]}
+    expected_tools = {
+        "troubleshoot-port": "list_ports",
+        "fix-windows-path": "inspect_path",
+        "clean-dev-disk": "scan_caches",
+    }
+    assert prompts.keys() >= expected_tools.keys()
+    for name, tool in expected_tools.items():
+        result = handle_jsonrpc_message(
+            {"jsonrpc": "2.0", "id": 2, "method": "prompts/get", "params": {"name": name}}
+        )
+        assert result is not None and result["id"] == 2
+        assert result["result"]["description"] == prompts[name]["description"]
+        (message,) = result["result"]["messages"]
+        assert message["role"] == "user"
+        assert message["content"]["type"] == "text"
+        assert tool in message["content"]["text"]
+
+
+@pytest.mark.parametrize(
+    "params", [{}, {"name": "missing"}, {"name": "clean-dev-disk", "arguments": {"extra": "value"}}]
+)
+def test_invalid_prompt_request(params) -> None:
+    response = handle_jsonrpc_message(
+        {"jsonrpc": "2.0", "id": 4, "method": "prompts/get", "params": params}
+    )
+    assert response is not None and response["id"] == 4
+    assert response["error"]["code"] == -32602
 
 
 def test_mcp_tools_call_run_health_check_and_inspect_path() -> None:

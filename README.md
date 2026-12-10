@@ -165,6 +165,8 @@ Use `--client cursor,vscode` to narrow the list. A registered launcher is
 resolved using the current environment; a stale launcher could not be found.
 The check does not start any servers.
 
+In clients with a prompt picker, choose `troubleshoot-port` to identify a port's owner, `fix-windows-path` to preview PATH repairs, or `clean-dev-disk` to review package caches before cleanup.
+
 ### Supported MCP clients
 
 | Client | Default config file (Windows) | Scope |
